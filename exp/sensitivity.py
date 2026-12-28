@@ -1,0 +1,151 @@
+"""Sensitivity of the results of Tables 1 to 4 and Appendix E to random draws and open details.
+
+- Chosen lambda: the threshold lambda_max,T of one separate panel sets its level. The spread of
+  the threshold over the panels, and the errors at the lambda implied by Table 4.
+- delta_G in model 3 with M = 25 for repeated sets of 4200 periods.
+- Appendix E for repeated panels and two forms of the restart by the value of the objective.
+"""
+
+import pandas as pd
+
+from data.generate_synthetic import DELTA_PANEL, EXTENDED_PANEL, case_panel
+from exp.exp4 import KERNELS, fit_task
+from exp.exp5 import MODELS as WARM_START_MODELS
+from exp.exp5 import expanding_window
+from src import config, paper_values
+from src.estimator import evaluate_basis, fitted_returns, panel_statistics
+from src.evaluation import is_below, return_error
+from src.matrix_problem import lambda_max
+from src.noise_level import projection_coefficients
+from src.reporting import parse_workers, save
+from src.simulation import CASE, RESULTS_DIR, cached_basis, load_choices, run_parallel, summarize
+
+KEYS = ["model", *CASE]
+
+
+def _threshold_task(model: int, s: float, m: int, number: int) -> dict:
+    """lambda_max,T of one panel."""
+    panel = case_panel(model, s, m, number)
+    values = evaluate_basis(cached_basis(model, model == 3), panel)
+    threshold = lambda_max(panel_statistics(values, panel.returns))
+    return {"model": model, "s": s, "M": m, "threshold": threshold}
+
+
+def lambda_table(workers: int) -> pd.DataFrame:
+    """Errors at the lambda implied by Table 4 (ratio times lambda_*) next to those of exp4."""
+    paper = paper_values.noise_level_table().pivot(index=KEYS, columns="quantity", values="paper")
+    table = pd.read_csv(RESULTS_DIR / "exp4_summary.csv").set_index(KEYS)
+    table["lambda_paper"] = paper["ratio"] * paper["lambda_star"]
+
+    cases = [(*case, n) for case in table.index for n in range(config.NUM_PANELS)]
+    thresholds = pd.DataFrame(run_parallel(_threshold_task, cases, workers)).groupby(KEYS)
+    for name in ("min", "median", "max"):
+        table[f"threshold_{name}"] = thresholds["threshold"].agg(name)
+    choices = pd.concat(
+        [
+            load_choices(model).query("estimator == @kernel").assign(model=model)
+            for model, kernel in KERNELS.items()
+        ]
+    ).set_index(KEYS)
+    table["threshold_separate"] = choices["lambda_max"]
+    table["threshold_paper"] = table["lambda_paper"] / choices["fraction"]
+
+    tasks = [
+        (*case, config.NUM_PERIODS, n, lam)
+        for case, lam in table["lambda_paper"].items()
+        for n in range(config.NUM_PANELS)
+    ]
+    refit = summarize(pd.DataFrame(run_parallel(fit_task, tasks, workers)), KEYS).set_index(KEYS)
+    for name in ("error", "standard_error", "num_factors"):
+        table[f"{name}_at_paper"] = refit[name]
+    for label in ("chosen", "at_paper"):
+        table[f"smaller_error_{label}"] = is_below(
+            table[f"error_{label}"],
+            table["error"],
+            table[f"standard_error_{label}"],
+            table["standard_error"],
+        )
+        table[f"more_factors_{label}"] = table[f"num_factors_{label}"] > table["num_factors"]
+    table["ipca_ratio_chosen"] = table["error_ipca"] / table["error_chosen"]
+    table["ipca_ratio_at_paper"] = table["error_ipca"] / table["error_at_paper"]
+    columns = [
+        "lambda_star", "lambda_chosen", "lambda_paper", "threshold_separate", "threshold_paper",
+        "threshold_min", "threshold_median", "threshold_max", "error", "error_chosen",
+        "error_at_paper", "standard_error_at_paper", "num_factors", "num_factors_chosen",
+        "num_factors_at_paper", "smaller_error_chosen", "smaller_error_at_paper",
+        "more_factors_chosen", "more_factors_at_paper", "ipca_ratio_chosen",
+        "ipca_ratio_at_paper",
+    ]  # fmt: skip
+    return table[columns].reset_index()
+
+
+def _delta_task(s: float, m: int, number: int, periods: int) -> float:
+    """delta_G of model 3 over one set of periods."""
+    panel = case_panel(3, s, m, DELTA_PANEL + number, periods)
+    basis = cached_basis(3, True)
+    coefficients = projection_coefficients(basis, 3, panel.draws)
+    return return_error(
+        fitted_returns(evaluate_basis(basis, panel), coefficients), panel.noise_free
+    )
+
+
+def delta_table(workers: int) -> pd.DataFrame:
+    """Distribution of delta_G over independent sets of 4200 periods, model 3, M = 25."""
+    periods = config.NUM_PERIODS * (config.NUM_PANELS + 1)
+    tasks = [(0.5, 25, n, periods) for n in range(config.DELTA_SETS)]
+    deltas = pd.Series(run_parallel(_delta_task, tasks, workers))
+    return pd.DataFrame(
+        [
+            {
+                "model": 3, "M": 25, "periods": periods, "sets": len(deltas),
+                "min": deltas.min(), "median": deltas.median(), "max": deltas.max(),
+                "share_at_most_0.017": (deltas <= 0.017).mean(),
+            }
+        ]
+    )  # fmt: skip
+
+
+def _warm_start_task(
+    model: int, s: float, m: int, lam: float, number: int, continue_after_increase: bool
+) -> list[dict]:
+    """Appendix E on one more panel."""
+    rows = expanding_window(
+        model, s, m, lam,
+        stream=EXTENDED_PANEL + number, continue_after_increase=continue_after_increase,
+    )  # fmt: skip
+    restart = "continue" if continue_after_increase else "discard"
+    return [{**row, "restart": restart, "draw": number} for row in rows]
+
+
+def warm_start_table(workers: int) -> pd.DataFrame:
+    """Ranges over the twelve cases of Appendix E for each draw of the panels."""
+    tasks = [
+        (model, row["s"], row["M"], row["lambda"], number, variant)
+        for model in WARM_START_MODELS
+        for row in load_choices(model).to_dict("records")
+        for number in range(config.WARM_START_DRAWS)
+        for variant in (True, False)
+    ]
+    results = run_parallel(_warm_start_task, tasks, workers)
+    rows = pd.DataFrame([row for part in results for row in part])
+    columns = ["iterations_zero", "iterations_warm", "share", "relative_error_difference"]
+    ranges = rows.groupby(["restart", "length", "draw"])[columns].agg(["min", "max"])
+    ranges.columns = ["_".join(names) for names in ranges.columns]
+    return ranges.reset_index()
+
+
+def main() -> None:
+    """Run the three parts and save the tables."""
+    workers = parse_workers()
+    for name, function in (
+        ("warm_start", warm_start_table),
+        ("delta", delta_table),
+        ("lambda", lambda_table),
+    ):
+        table = function(workers)
+        save(table, f"sensitivity_{name}")
+        print(table.round(4).to_string(index=False), flush=True)
+
+
+if __name__ == "__main__":
+    main()

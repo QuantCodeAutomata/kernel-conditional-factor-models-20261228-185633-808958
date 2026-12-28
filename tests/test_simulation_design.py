@@ -1,11 +1,14 @@
 """Simulated models of Section 7.1 and the kernels."""
 
+import pickle
+
 import numpy as np
 import pytest
 
 from data.generate_synthetic import SEPARATE_PANEL, case_panel, return_function, simulate_panel
 from src import config
 from src.kernels import matern, model_basis, nystroem_basis, product_kernel
+from src.simulation import cached_basis
 
 
 def test_matern_equals_formula_of_the_paper() -> None:
@@ -96,3 +99,7 @@ def test_invalid_simulation_arguments() -> None:
         simulate_panel(4, 0.5, 5, 5, np.random.default_rng(0))
     with pytest.raises(ValueError):
         simulate_panel(1, 0.5, 0, 5, np.random.default_rng(0))
+
+
+def test_basis_function_can_be_sent_to_worker_processes() -> None:
+    assert pickle.loads(pickle.dumps(cached_basis)) is cached_basis

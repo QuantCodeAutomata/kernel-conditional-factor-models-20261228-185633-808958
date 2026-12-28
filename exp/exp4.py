@@ -76,7 +76,7 @@ def noise_levels(
     return pd.DataFrame(rows)
 
 
-def _fit_task(model: int, s: float, m: int, periods: int, number: int, lam: float) -> dict:
+def fit_task(model: int, s: float, m: int, periods: int, number: int, lam: float) -> dict:
     """Error err_T of the kernel factor estimator with lambda = lambda_* on one panel."""
     panel = case_panel(model, s, m, number, periods)
     values = evaluate_basis(cached_basis(model, model == 3), panel)
@@ -106,7 +106,7 @@ def run(
         for row in levels.itertuples()
         for number in range(num_panels)
     ]
-    errors = pd.DataFrame(run_parallel(_fit_task, tasks, workers))
+    errors = pd.DataFrame(run_parallel(fit_task, tasks, workers))
     keys = ["model", *CASE]
     return levels.merge(summarize(errors, keys), on=keys), errors
 

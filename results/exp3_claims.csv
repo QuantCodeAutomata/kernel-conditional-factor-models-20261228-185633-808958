@@ -1,0 +1,15 @@
+claim,value,paper,verdict
+cases with kernel_k1k2 below IPCA for every K,6,6,reproduced
+smallest IPCA median error / kernel_k1k2 (min),1.05259,1.068 to 3.743,reproduced
+smallest IPCA median error / kernel_k1k2 (max),3.80461,1.068 to 3.743,reproduced
+"values of s for which this ratio grows with M, kernel_k1k2",1,2,not reproduced
+"values of s for which the error falls with M, kernel_k1k2",2,2,reproduced
+cases with kernel_k1 below IPCA for every K,6,6,reproduced
+smallest IPCA median error / kernel_k1 (min),1.02536,1.02 to 3.645,reproduced
+smallest IPCA median error / kernel_k1 (max),3.61929,1.02 to 3.645,reproduced
+"values of s for which this ratio grows with M, kernel_k1",2,2,reproduced
+"values of s for which the error falls with M, kernel_k1",2,2,reproduced
+largest standard error / median error,0.0122242,at most 0.02,reproduced
+panels with kernel_k1k2 below kernel_k1,120,120,reproduced
+reduction of the median error by k(2) (min),0.0231706,0.02 to 0.08,reproduced
+reduction of the median error by k(2) (max),0.0666658,0.02 to 0.08,reproduced

@@ -1,0 +1,15 @@
+claim,value,paper,verdict
+"iterations_zero, T'=201 (min)",28,17 to 116,reproduced
+"iterations_zero, T'=201 (max)",119,17 to 116,reproduced
+"iterations_warm, T'=201 (min)",10,11 to 57,reproduced
+"iterations_warm, T'=201 (max)",77,11 to 57,partially reproduced
+"share, T'=201 (min)",0.261682,0.23 to 0.71,reproduced
+"share, T'=201 (max)",0.690476,0.23 to 0.71,reproduced
+"iterations_zero, T'=220 (min)",28,23 to 132,reproduced
+"iterations_zero, T'=220 (max)",117,23 to 132,reproduced
+"iterations_warm, T'=220 (min)",14,13 to 94,reproduced
+"iterations_warm, T'=220 (max)",158,13 to 94,not reproduced
+"share, T'=220 (min)",0.469697,0.5 to 0.86,reproduced
+"share, T'=220 (max)",1.35043,0.5 to 0.86,not reproduced
+"error of the rows (66) relative to the full matrix, minus 1 (min)",-0.0327983,-0.04 to 0.02,reproduced
+"error of the rows (66) relative to the full matrix, minus 1 (max)",0.0370983,-0.04 to 0.02,not reproduced

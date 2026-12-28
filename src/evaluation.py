@@ -65,8 +65,8 @@ def range_claims(claim: str, values: pd.Series, low: float, high: float) -> list
 
 
 def limit_claim(claim: str, value: float, limit: float) -> Claim:
-    """An upper limit stated in the paper."""
-    result = "reproduced" if value <= limit else verdict(value, limit)
+    """An upper limit stated in the paper holds or does not hold."""
+    result = "reproduced" if value <= limit else "not reproduced"
     return Claim(claim, float(value), f"at most {limit:.4g}", result)
 
 

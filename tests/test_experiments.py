@@ -32,10 +32,12 @@ def test_benchmark_is_a_lower_reference_for_small_noise(arms: dict[int, ArmResul
     assert (median["benchmark"] < median["kernel"]).all()
 
 
-def test_common_component_lowers_the_error(arms: dict[int, ArmResult]) -> None:
-    errors = arms[3].errors.pivot(index=["M", "panel"], columns="estimator", values="error")
-    assert (errors["kernel_k1k2"] < errors["kernel_k1"]).mean() > 0.5
-    assert len(exp3.common_component_claims(arms[3])) == 3
+def test_common_component_lowers_the_error() -> None:
+    # Learning loadings that depend on chi needs more periods than the other reduced runs have.
+    result = run_arm(3, CASES, 100, PANELS, workers=2)
+    errors = result.errors.pivot(index=["M", "panel"], columns="estimator", values="error")
+    assert (errors["kernel_k1k2"] < errors["kernel_k1"]).all()
+    assert len(exp3.common_component_claims(result)) == 3
 
 
 def test_chosen_lambda_minimizes_the_validation_error(arms: dict[int, ArmResult]) -> None:

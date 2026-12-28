@@ -126,11 +126,14 @@ def solve(
     lam: float,
     start: np.ndarray | None = None,
     tolerance: float = config.GAP_TOLERANCE,
+    continue_after_increase: bool = True,
 ) -> Solution:
     """Algorithm 1 with the acceleration of Beck and Teboulle and restart by the objective.
 
     If the objective increases from one iteration to the next, the momentum is reset and the
     next iteration starts at the current matrix (function scheme of O'Donoghue and Candes).
+    With ``continue_after_increase`` this is the matrix with the increased objective, otherwise
+    the one before; the paper does not specify which.
     """
     if lam <= 0 or not 0 < tolerance < 1:
         raise ValueError("lambda must be positive and the tolerance in (0, 1)")
@@ -159,6 +162,9 @@ def solve(
         new_objective, gap = objective_and_gap(stats, lam, updated, b_updated, shrunk.sum())
         if gap <= tolerance * new_objective:
             return Solution(updated, shrunk, right, new_objective, gap, iteration)
+        if new_objective > objective and not continue_after_increase:
+            momentum, point, b_point = 1.0, current, b_current
+            continue
         if new_objective > objective:
             momentum, point, b_point = 1.0, updated, b_updated
         else:

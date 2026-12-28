@@ -1,0 +1,13 @@
+s,M,estimator,one_start,six_starts,changes_table_entry
+0.5,25,ipca_K1,0.387205,0.387205,False
+0.5,100,ipca_K1,0.388816,0.388816,False
+0.5,400,ipca_K1,0.391396,0.391396,False
+2,25,ipca_K1,0.553276,0.553276,False
+2,100,ipca_K1,0.432587,0.432587,False
+2,400,ipca_K1,0.396556,0.396556,False
+0.5,25,ipca_K2,0.297545,0.297545,False
+0.5,100,ipca_K2,0.280289,0.280289,False
+0.5,400,ipca_K2,0.278947,0.278947,False
+2,25,ipca_K2,0.629396,0.629396,False
+2,100,ipca_K2,0.392738,0.392738,False
+2,400,ipca_K2,0.30864,0.30864,False

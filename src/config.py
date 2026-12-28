@@ -69,6 +69,11 @@ QUADRATURE_NODES = 400  # Gauss-Legendre nodes for zeta in model 2 (Appendix C)
 
 EXTENDED_LENGTHS = (201, 220)  # T', lengths of the extended panel, periods (Appendix E)
 
+# --- Sensitivity to the random draws (not part of the paper) -------------------------------
+
+WARM_START_DRAWS = 10  # panels per case of Appendix E (one in the paper)
+DELTA_SETS = 20  # independent sets of 4200 periods for delta_G (one in the paper)
+
 # --- Execution -----------------------------------------------------------------------------
 
 NUM_WORKERS = 4  # parallel processes; does not change the results

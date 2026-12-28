@@ -142,3 +142,10 @@ def test_warm_start_from_zero_matrix(small_stats: PeriodStatistics) -> None:
     lam = 2 * lambda_max(small_stats)
     initial = solve(slice_periods(small_stats, 0, 38), lam)
     assert not warm_start(initial, lam, slice_periods(small_stats, 38, 40)).any()
+
+
+def test_both_restart_forms_reach_the_same_minimum(small_stats: PeriodStatistics) -> None:
+    lam = 0.03 * lambda_max(small_stats)
+    results = [solve(small_stats, lam, continue_after_increase=form) for form in (True, False)]
+    assert results[0].objective == pytest.approx(results[1].objective, rel=2e-6)
+    assert results[0].num_factors == results[1].num_factors

@@ -9,7 +9,8 @@ from src import config
 
 SEPARATE_PANEL = 1000  # stream of the cross-validation panel of the (first) kernel of a model
 SEPARATE_PANEL_ASSET_KERNEL = 1001  # stream of that of the kernel k(1) in model 3
-EXTENDED_PANEL = 2000  # stream of the longer panel of Appendix E
+EXTENDED_PANEL = 2000  # stream of the longer panel of Appendix E; further draws follow it
+DELTA_PANEL = 3000  # first stream of the sets of periods that repeat delta_G
 
 
 class Panel(NamedTuple):

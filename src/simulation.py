@@ -28,7 +28,11 @@ RESULTS_DIR = Path(__file__).resolve().parent.parent / "results"
 CASE = ["s", "M"]
 Case = tuple[float, int]
 
-cached_basis: Callable[[int, bool], ModelBasis] = lru_cache(maxsize=4)(model_basis)
+
+@lru_cache(maxsize=4)
+def cached_basis(model: int, use_common: bool) -> ModelBasis:
+    """Nyström basis of a model, computed once per process."""
+    return model_basis(model, use_common)
 
 
 def all_cases() -> list[Case]:

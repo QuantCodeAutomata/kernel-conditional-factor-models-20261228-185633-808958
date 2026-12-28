@@ -44,6 +44,8 @@ def test_claims_and_order_of_medians() -> None:
     assert evaluation.count_claim("n", 5, 6).verdict == "not reproduced"
     low, high = evaluation.range_claims("r", pd.Series([0.3, 0.6]), 0.24, 0.48)
     assert (low.verdict, high.verdict) == ("reproduced", "partially reproduced")
+    limits = [evaluation.limit_claim("d", value, 0.017).verdict for value in (0.017, 0.018)]
+    assert limits == ["reproduced", "not reproduced"]
     below = evaluation.is_below(
         pd.Series([1.0, 1.0]), pd.Series([1.1, 1.01]), pd.Series([0.02] * 2), pd.Series([0.01] * 2)
     )

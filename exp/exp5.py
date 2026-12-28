@@ -1,5 +1,6 @@
 """Warm start for an expanding window: iterations from G^0 and from 0 (Appendix E)."""
 
+from functools import partial
 from pathlib import Path
 
 import matplotlib
@@ -34,17 +35,20 @@ def expanding_window(
     lam: float,
     periods: int = config.NUM_PERIODS,
     lengths: tuple[int, ...] = config.EXTENDED_LENGTHS,
+    stream: int = EXTENDED_PANEL,
+    continue_after_increase: bool = True,
 ) -> list[dict]:
     """Iterations from both starts and errors over the added periods, one row per T'."""
-    panel = case_panel(model, s, m, EXTENDED_PANEL, max(lengths))
+    solver = partial(solve, continue_after_increase=continue_after_increase)
+    panel = case_panel(model, s, m, stream, max(lengths))
     values = evaluate_basis(cached_basis(model, False), panel)
     stats = panel_statistics(values, panel.returns)
-    initial = solve(slice_periods(stats, 0, periods), lam)
+    initial = solver(slice_periods(stats, 0, periods), lam)
     rows = []
     for length in lengths:
         extended = slice_periods(stats, 0, length)
         start = warm_start(initial, lam, slice_periods(stats, periods, length))
-        cold, warm = solve(extended, lam), solve(extended, lam, start)
+        cold, warm = solver(extended, lam), solver(extended, lam, start)
         added = slice(periods, length)
         added_values = PanelBasis(values.psi[added], values.common[added])
         errors = [

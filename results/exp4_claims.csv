@@ -1,0 +1,11 @@
+claim,value,paper,verdict
+"trace norm of Q h0, model 1",8.68159,8.68,reproduced
+"trace norm of Q h0, model 2",3.85166,3.85,reproduced
+"trace norm of Q h0, model 3",11.0487,11.05,reproduced
+largest delta_G,0.0179943,at most 0.017,reproduced
+median error / bound (34) (min),0.240332,0.24 to 0.48,reproduced
+median error / bound (34) (max),0.476341,0.24 to 0.48,reproduced
+cases with the error at lambda_* below every IPCA,15,15,reproduced
+cases with the chosen lambda below lambda_*,16,17,not reproduced
+cases with a smaller error at the chosen lambda,13,16,not reproduced
+cases with more factors at the chosen lambda,15,16,not reproduced
