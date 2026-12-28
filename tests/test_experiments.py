@@ -5,8 +5,11 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from exp import exp2, exp3, exp4, exp5
+from data.generate_synthetic import SEPARATE_PANEL
+from exp import exp2, exp3, exp4, exp5, sensitivity
+from src import config
 from src.reporting import ArmResult, arm_claims, comparison_table, run_arm, save_arm
+from src.simulation import load_choices
 
 CASES = [(0.5, 25), (0.5, 100)]
 PERIODS, PANELS = 40, 3
@@ -77,3 +80,41 @@ def test_warm_start_experiment(arms: dict[int, ArmResult], model: int) -> None:
         assert row["iterations_warm"] < row["iterations_zero"]
         assert row["objective_difference"] < 2e-6
         assert abs(row["relative_error_difference"]) < 0.25
+
+
+@pytest.mark.parametrize("model", [1, 2])
+def test_sensitivity_threshold_is_that_of_the_main_simulation(model: int) -> None:
+    saved = load_choices(model).query("s == 0.5 and M == 25")["lambda_max"].item()
+    row = sensitivity._threshold_task(model, 0.5, 25, SEPARATE_PANEL)
+    assert row["threshold"] == pytest.approx(saved)
+
+
+def test_sensitivity_of_the_approximation_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(config, "DELTA_SETS", 2)
+    monkeypatch.setattr(config, "NUM_PANELS", 1)
+    row = sensitivity.delta_table(workers=1).iloc[0]
+    assert row["periods"] == 2 * config.NUM_PERIODS and row["sets"] == 2
+    assert 0 < row["min"] <= row["median"] <= row["max"] < 0.1
+
+
+def test_sensitivity_of_the_warm_start_covers_the_variants() -> None:
+    lam = load_choices(2).query("s == 2.0 and M == 25")["lambda"].item()
+    rows = [
+        row
+        for variant in sensitivity.WARM_START_VARIANTS
+        for row in sensitivity._warm_start_task(2, 2.0, 25, lam, 1, variant)
+    ]
+    assert [row["variant"] for row in rows[::2]] == list(sensitivity.WARM_START_VARIANTS)
+    assert all(row["draw"] == 1 and row["objective_difference"] < 2e-6 for row in rows)
+
+
+def test_sensitivity_of_the_standard_errors() -> None:
+    ratios = sensitivity._standard_error_task(2, 0.5, 25, 0)
+    assert set(ratios) == {1, 2}
+    assert all(0 < ratio < 0.1 for ratio in ratios.values())
+
+
+def test_lambdas_of_table_4_lie_near_the_chosen_ones() -> None:
+    of_table_4 = sensitivity.paper_lambdas()
+    for row in load_choices(1).to_dict("records"):
+        assert of_table_4[1, row["s"], row["M"]] == pytest.approx(row["lambda"], rel=0.15)

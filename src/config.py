@@ -73,6 +73,7 @@ EXTENDED_LENGTHS = (201, 220)  # T', lengths of the extended panel, periods (App
 
 WARM_START_DRAWS = 10  # panels per case of Appendix E (one in the paper)
 DELTA_SETS = 20  # independent sets of 4200 periods for delta_G (one in the paper)
+STANDARD_ERROR_SETS = 20  # sets of 20 panels for the standard errors (one in the paper)
 
 # --- Execution -----------------------------------------------------------------------------
 

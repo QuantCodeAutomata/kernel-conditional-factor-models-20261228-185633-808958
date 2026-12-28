@@ -86,13 +86,13 @@ def claims(table: pd.DataFrame) -> list[Claim]:
 
 def plot_iterations(table: pd.DataFrame, path: Path) -> None:
     """Iterations from 0 and from G^0 for every case and length."""
-    figure, axes = plt.subplots(1, 2, figsize=(12, 4.5), sharey=True)
+    figure, axes = plt.subplots(1, 2, figsize=(12, 5), sharey=True)
     for axis, (length, rows) in zip(axes, table.groupby("length")):
         position = np.arange(len(rows))
         axis.bar(position - 0.2, rows["iterations_zero"], 0.4, label="start 0")
         axis.bar(position + 0.2, rows["iterations_warm"], 0.4, label="start $G^0$")
-        labels = [f"model {r.model}\ns={r.s:g}\nM={r.M}" for r in rows.itertuples()]
-        axis.set_xticks(position, labels, fontsize=7)
+        labels = [f"model {r.model}, s={r.s:g}, M={r.M}" for r in rows.itertuples()]
+        axis.set_xticks(position, labels, fontsize=8, rotation=90)
         axis.set(title=f"T' = {length}", xlabel="case", ylabel="iterations")
         axis.legend()
     figure.tight_layout()

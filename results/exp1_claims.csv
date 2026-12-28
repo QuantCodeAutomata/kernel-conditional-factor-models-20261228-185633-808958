@@ -4,4 +4,4 @@ smallest IPCA median error / kernel (min),1.06245,1.071 to 4.067,reproduced
 smallest IPCA median error / kernel (max),4.10039,1.071 to 4.067,reproduced
 "values of s for which this ratio grows with M, kernel",2,2,reproduced
 "values of s for which the error falls with M, kernel",2,2,reproduced
-largest standard error / median error,0.021806,at most 0.02,reproduced
+largest standard error / median error,0.021806,at most 0.02,not reproduced

@@ -3,24 +3,47 @@
 - Chosen lambda: the threshold lambda_max,T of one separate panel sets its level. The spread of
   the threshold over the panels, and the errors at the lambda implied by Table 4.
 - delta_G in model 3 with M = 25 for repeated sets of 4200 periods.
-- Appendix E for repeated panels and two forms of the restart by the value of the objective.
+- Largest standard error of a median relative to the median, for repeated sets of 20 panels.
+- Appendix E for repeated panels, for two forms of the restart by the value of the objective and
+  for the lambda implied by Table 4.
 """
 
+import numpy as np
 import pandas as pd
 
-from data.generate_synthetic import DELTA_PANEL, EXTENDED_PANEL, case_panel
+from data.generate_synthetic import (
+    DELTA_PANEL,
+    EXTENDED_PANEL,
+    STANDARD_ERROR_PANEL,
+    case_panel,
+)
 from exp.exp4 import KERNELS, fit_task
 from exp.exp5 import MODELS as WARM_START_MODELS
 from exp.exp5 import expanding_window
-from src import config, paper_values
+from src import config, ipca, paper_values
 from src.estimator import evaluate_basis, fitted_returns, panel_statistics
-from src.evaluation import is_below, return_error
+from src.evaluation import is_below, median_standard_error, return_error
 from src.matrix_problem import lambda_max
 from src.noise_level import projection_coefficients
 from src.reporting import parse_workers, save
-from src.simulation import CASE, RESULTS_DIR, cached_basis, load_choices, run_parallel, summarize
+from src.simulation import (
+    CASE,
+    RESULTS_DIR,
+    all_cases,
+    cached_basis,
+    load_choices,
+    run_parallel,
+    summarize,
+)
 
 KEYS = ["model", *CASE]
+WARM_START_VARIANTS = ("main", "discard_increased_iterate", "lambda_of_table_4")
+
+
+def paper_lambdas() -> pd.Series:
+    """Lambda chosen in the paper, ratio times lambda_* of Table 4, by (model, s, M)."""
+    paper = paper_values.noise_level_table().pivot(index=KEYS, columns="quantity", values="paper")
+    return paper["ratio"] * paper["lambda_star"]
 
 
 def _threshold_task(model: int, s: float, m: int, number: int) -> dict:
@@ -33,9 +56,8 @@ def _threshold_task(model: int, s: float, m: int, number: int) -> dict:
 
 def lambda_table(workers: int) -> pd.DataFrame:
     """Errors at the lambda implied by Table 4 (ratio times lambda_*) next to those of exp4."""
-    paper = paper_values.noise_level_table().pivot(index=KEYS, columns="quantity", values="paper")
     table = pd.read_csv(RESULTS_DIR / "exp4_summary.csv").set_index(KEYS)
-    table["lambda_paper"] = paper["ratio"] * paper["lambda_star"]
+    table["lambda_paper"] = paper_lambdas()
 
     cases = [(*case, n) for case in table.index for n in range(config.NUM_PANELS)]
     thresholds = pd.DataFrame(run_parallel(_threshold_task, cases, workers)).groupby(KEYS)
@@ -105,41 +127,87 @@ def delta_table(workers: int) -> pd.DataFrame:
     )  # fmt: skip
 
 
+def _standard_error_task(model: int, s: float, m: int, number: int) -> dict[int, float]:
+    """Largest standard error / median error of the IPCA entries of a case, one set of panels."""
+    errors: dict[int, list[float]] = {}
+    for index in range(config.NUM_PANELS):
+        stream = STANDARD_ERROR_PANEL + number * config.NUM_PANELS + index
+        panel = case_panel(model, s, m, stream)
+        regressors = ipca.add_constant(panel.characteristics)
+        for k in range(1, regressors.shape[2] + 1):
+            fit = ipca.ipca_from_eigenvectors(regressors, panel.returns, k)
+            fitted = ipca.ipca_fitted_returns(regressors, fit)
+            errors.setdefault(k, []).append(return_error(fitted, panel.noise_free))
+    return {k: median_standard_error(np.array(e)) / np.median(e) for k, e in errors.items()}
+
+
+def standard_error_table(workers: int) -> pd.DataFrame:
+    """Largest standard error / median over the IPCA entries of Tables 1 and 2, by set."""
+    tasks = [
+        (model, s, m, number)
+        for model in (1, 2)
+        for s, m in all_cases()
+        for number in range(config.STANDARD_ERROR_SETS)
+    ]
+    results = run_parallel(_standard_error_task, tasks, workers)
+    rows = pd.DataFrame(
+        [
+            {"model": model, "set": number, "largest": max(ratios.values())}
+            for (model, _, _, number), ratios in zip(tasks, results)
+        ]
+    )
+    largest = rows.groupby(["model", "set"])["largest"].max().groupby("model")
+    return pd.DataFrame(
+        {
+            "sets": largest.size(), "min": largest.min(), "median": largest.median(),
+            "max": largest.max(), "share_at_most_0.02": largest.agg(lambda x: (x <= 0.02).mean()),
+        }
+    ).reset_index()  # fmt: skip
+
+
 def _warm_start_task(
-    model: int, s: float, m: int, lam: float, number: int, continue_after_increase: bool
+    model: int, s: float, m: int, lam: float, number: int, variant: str
 ) -> list[dict]:
     """Appendix E on one more panel."""
     rows = expanding_window(
         model, s, m, lam,
-        stream=EXTENDED_PANEL + number, continue_after_increase=continue_after_increase,
+        stream=EXTENDED_PANEL + number,
+        continue_after_increase=variant != "discard_increased_iterate",
     )  # fmt: skip
-    restart = "continue" if continue_after_increase else "discard"
-    return [{**row, "restart": restart, "draw": number} for row in rows]
+    return [{**row, "variant": variant, "draw": number} for row in rows]
 
 
 def warm_start_table(workers: int) -> pd.DataFrame:
     """Ranges over the twelve cases of Appendix E for each draw of the panels."""
+    of_table_4 = paper_lambdas()
     tasks = [
-        (model, row["s"], row["M"], row["lambda"], number, variant)
+        (
+            model, row["s"], row["M"],
+            of_table_4[model, row["s"], row["M"]]
+            if variant == "lambda_of_table_4"
+            else row["lambda"],
+            number, variant,
+        )
         for model in WARM_START_MODELS
         for row in load_choices(model).to_dict("records")
         for number in range(config.WARM_START_DRAWS)
-        for variant in (True, False)
-    ]
+        for variant in WARM_START_VARIANTS
+    ]  # fmt: skip
     results = run_parallel(_warm_start_task, tasks, workers)
     rows = pd.DataFrame([row for part in results for row in part])
     columns = ["iterations_zero", "iterations_warm", "share", "relative_error_difference"]
-    ranges = rows.groupby(["restart", "length", "draw"])[columns].agg(["min", "max"])
+    ranges = rows.groupby(["variant", "length", "draw"])[columns].agg(["min", "max"])
     ranges.columns = ["_".join(names) for names in ranges.columns]
     return ranges.reset_index()
 
 
 def main() -> None:
-    """Run the three parts and save the tables."""
+    """Run the four parts and save the tables."""
     workers = parse_workers()
     for name, function in (
         ("warm_start", warm_start_table),
         ("delta", delta_table),
+        ("standard_error", standard_error_table),
         ("lambda", lambda_table),
     ):
         table = function(workers)
