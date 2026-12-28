@@ -4,6 +4,7 @@
   the threshold over the panels, and the errors at the lambda implied by Table 4.
 - delta_G in model 3 with M = 25 for repeated sets of 4200 periods.
 - Largest standard error of a median relative to the median, for repeated sets of 20 panels.
+- IPCA with six starts for repeated sets of 20 panels, for the entry that changes in the paper.
 - Appendix E for repeated panels, for two forms of the restart by the value of the objective and
   for the lambda implied by Table 4.
 """
@@ -14,6 +15,7 @@ import pandas as pd
 from data.generate_synthetic import (
     DELTA_PANEL,
     EXTENDED_PANEL,
+    IPCA_STARTS_PANEL,
     STANDARD_ERROR_PANEL,
     case_panel,
 )
@@ -165,6 +167,36 @@ def standard_error_table(workers: int) -> pd.DataFrame:
     ).reset_index()  # fmt: skip
 
 
+def _ipca_starts_task(number: int) -> dict:
+    """Errors of IPCA with one and with six starts on one more panel (model 3, K = 2)."""
+    stream = IPCA_STARTS_PANEL + number
+    panel = case_panel(3, 2.0, 25, stream)
+    regressors = ipca.add_constant(panel.characteristics)
+    first = ipca.ipca_from_eigenvectors(regressors, panel.returns, 2)
+    rng = np.random.default_rng([config.BASE_SEED, stream])
+    best = ipca.ipca_best_of_starts(regressors, panel.returns, first, rng)
+    one, six = (
+        return_error(ipca.ipca_fitted_returns(regressors, fit), panel.noise_free)
+        for fit in (first, best)
+    )
+    return {"set": number // config.NUM_PANELS, "one_start": one, "six_starts": six}
+
+
+def ipca_starts_table(workers: int) -> pd.DataFrame:
+    """How often six starts change the error of IPCA, for K = 2, s = 2, M = 25 in model 3."""
+    numbers = range(config.IPCA_STARTS_SETS * config.NUM_PANELS)
+    errors = pd.DataFrame(run_parallel(_ipca_starts_task, [(n,) for n in numbers], workers))
+    changed = (errors["six_starts"] - errors["one_start"]).abs() > 1e-6
+    medians = errors.groupby("set")[["one_start", "six_starts"]].median().round(3)
+    return pd.DataFrame(
+        {
+            "model": [3], "s": [2.0], "M": [25], "K": [2],
+            "panels": len(errors), "panels_changed": int(changed.sum()), "sets": len(medians),
+            "sets_with_changed_entry": int((medians["one_start"] != medians["six_starts"]).sum()),
+        }
+    )  # fmt: skip
+
+
 def _warm_start_task(
     model: int, s: float, m: int, lam: float, number: int, variant: str
 ) -> list[dict]:
@@ -202,12 +234,13 @@ def warm_start_table(workers: int) -> pd.DataFrame:
 
 
 def main() -> None:
-    """Run the four parts and save the tables."""
+    """Run the five parts and save the tables."""
     workers = parse_workers()
     for name, function in (
         ("warm_start", warm_start_table),
         ("delta", delta_table),
         ("standard_error", standard_error_table),
+        ("ipca_starts", ipca_starts_table),
         ("lambda", lambda_table),
     ):
         table = function(workers)

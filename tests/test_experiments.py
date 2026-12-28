@@ -114,6 +114,13 @@ def test_sensitivity_of_the_standard_errors() -> None:
     assert all(0 < ratio < 0.1 for ratio in ratios.values())
 
 
+def test_sensitivity_of_the_ipca_starts(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(sensitivity.config, "IPCA_STARTS_SETS", 1)
+    row = sensitivity.ipca_starts_table(1).iloc[0]
+    assert row["panels"] == 20 and row["sets"] == 1
+    assert 0 <= row["panels_changed"] <= 20 and row["sets_with_changed_entry"] in (0, 1)
+
+
 def test_lambdas_of_table_4_lie_near_the_chosen_ones() -> None:
     of_table_4 = sensitivity.paper_lambdas()
     for row in load_choices(1).to_dict("records"):

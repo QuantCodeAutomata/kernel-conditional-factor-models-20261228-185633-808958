@@ -12,6 +12,7 @@ SEPARATE_PANEL_ASSET_KERNEL = 1001  # stream of that of the kernel k(1) in model
 EXTENDED_PANEL = 2000  # stream of the longer panel of Appendix E; further draws follow it
 DELTA_PANEL = 3000  # first stream of the sets of periods that repeat delta_G
 STANDARD_ERROR_PANEL = 4000  # first stream of the sets of panels that repeat the standard errors
+IPCA_STARTS_PANEL = 5000  # first stream of the sets of panels for IPCA with six starts
 
 
 class Panel(NamedTuple):

@@ -20,9 +20,12 @@ data are simulated; no market data and no API keys are needed.
 | `python -m exp.exp3` | Model 3: common component, kernels k(1)k(2) and k(1) | Table 3 |
 | `python -m exp.exp4` | λ equal to the noise level λ\*, bound of Corollary 6.4 | Table 4, Section 7.3, Appendix C |
 | `python -m exp.exp5` | Warm start for an expanding window | Appendix E |
+| `python -m exp.sensitivity` | Dependence of the results on the random draws and on details the paper leaves open | Tables 1 to 4, Appendix E |
 
-`exp4` reads the saved results of `exp1` to `exp3`, and `exp5` those of `exp1` and `exp2`, so run
-them in this order after a change of the design. Each command takes `--workers N` (default 4).
+`exp4` reads the saved results of `exp1` to `exp3`, `exp5` those of `exp1` and `exp2`, and
+`sensitivity` those of `exp1` to `exp4`, so run them in this order after a change of the design. Each
+command takes `--workers N` (default 4). With four processes, all of them together took about 1 hour
+45 minutes, of which `exp3` took 50 minutes.
 
 ## Usage
 
